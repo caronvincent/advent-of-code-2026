@@ -3,3 +3,6 @@ zig-out/
 zig-pkg/
 *.o
 .idea/
+*.exe
+*.pdb
+input.txt
