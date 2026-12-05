@@ -53,62 +53,55 @@ fn interpret(acc: usize, op: []const u8, clamp: ?comptime_int) !usize {
 }
 
 fn sumInAtMost3Presses(allocator: std.mem.Allocator) !usize {
-    var totals_set = try std.ArrayList(usize).initCapacity(allocator, 128);
+    var set = std.AutoHashMap(usize, void).init(allocator);
 
     for (buttons) |b1| {
         for (buttons) |b2| {
             for (buttons) |b3| {
-                var acc: usize = 0;
-                acc = try interpret(acc, b1, null);
+                var acc: usize = try interpret(0, b1, null);
                 acc = try interpret(acc, b2, null);
                 acc = try interpret(acc, b3, null);
-
-                if (std.mem.findScalar(usize, totals_set.items, acc) == null) {
-                    try totals_set.append(allocator, acc);
-                }
+                _ = try set.getOrPut(acc);
             }
 
-            var acc: usize = 0;
-            acc = try interpret(acc, b1, null);
+            var acc = try interpret(0, b1, null);
             acc = try interpret(acc, b2, null);
-
-            if (std.mem.findScalar(usize, totals_set.items, acc) == null) {
-                try totals_set.append(allocator, acc);
-            }
+            _ = try set.getOrPut(acc);
         }
 
-        var acc: usize = 0;
-        acc = try interpret(acc, b1, null);
-
-        if (std.mem.findScalar(usize, totals_set.items, acc) == null) {
-            try totals_set.append(allocator, acc);
-        }
+        _ = try set.getOrPut(try interpret(0, b1, null));
     }
 
     var totals: usize = 0;
-    for (totals_set.items) |n| totals += n;
+    var ki = set.keyIterator();
+    var number = ki.next();
+    while (number != null) : (number = ki.next()) {
+        totals += number.?.*;
+    }
 
     return totals;
 }
 
-fn explore(acc: usize, totals_set: *std.ArrayList(usize), allocator: std.mem.Allocator) !void {
+fn explore(acc: usize, set: *std.AutoHashMap(usize, void)) !void {
     for (buttons) |b| {
         const next = try interpret(acc, b, 10000);
-        if (std.mem.findScalar(usize, totals_set.items, next) == null) {
-            try totals_set.append(allocator, next);
-            try explore(next, totals_set, allocator);
+        if (set.get(next) == null) {
+            try set.put(next, {});
+            try explore(next, set);
         }
     }
 }
 
 fn sumAnyDepthUnder10k(allocator: std.mem.Allocator) !usize {
-    var totals_set = try std.ArrayList(usize).initCapacity(allocator, 16384);
-    const acc: usize = 0;
-
-    try explore(acc, &totals_set, allocator);
+    var set = std.AutoHashMap(usize, void).init(allocator);
+    try explore(0, &set);
 
     var totals: usize = 0;
-    for (totals_set.items) |n| totals += n;
+    var ki = set.keyIterator();
+    var number = ki.next();
+    while (number != null) : (number = ki.next()) {
+        totals += number.?.*;
+    }
 
     return totals;
 }
